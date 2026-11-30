@@ -24,15 +24,24 @@ async function runOnce(): Promise<void> {
   const syncResult = syncToDb(result);
   
   console.log(`[${new Date().toISOString()}] Sync complete`);
+  if (syncResult.is_first_fetch) {
+    console.log('  First fetch - saving initial state (no notifications)');
+  }
   console.log(`  New: ${syncResult.new_conditions}`);
   console.log(`  Updated: ${syncResult.updated_conditions}`);
   console.log(`  Unchanged: ${syncResult.unchanged_conditions}`);
   
   if (syncResult.new_listings.length > 0) {
     console.log(`  New listings: ${syncResult.new_listings.length}`);
+    for (const listing of syncResult.new_listings) {
+      console.log(`    + ${listing.concert_date} ${listing.op_time.slice(0, 5)} ${listing.place} ${listing.venue_name} ${listing.seat_type} ${listing.ticket_type_label}`);
+    }
   }
   if (syncResult.withdrawals.length > 0) {
     console.log(`  Withdrawals: ${syncResult.withdrawals.length}`);
+    for (const withdrawal of syncResult.withdrawals) {
+      console.log(`    - ${withdrawal.concert_date} ${withdrawal.op_time.slice(0, 5)} ${withdrawal.place} ${withdrawal.venue_name} ${withdrawal.seat_type} ${withdrawal.ticket_type_label}`);
+    }
   }
 }
 

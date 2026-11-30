@@ -17,6 +17,9 @@ async function main() {
   const syncResult = syncToDb(result);
 
   console.log('\n=== Sync Result ===');
+  if (syncResult.is_first_fetch) {
+    console.log('First fetch - saving initial state (no notifications)');
+  }
   console.log(`New conditions: ${syncResult.new_conditions}`);
   console.log(`Updated conditions: ${syncResult.updated_conditions}`);
   console.log(`Unchanged conditions: ${syncResult.unchanged_conditions}`);

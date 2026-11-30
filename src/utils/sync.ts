@@ -7,6 +7,7 @@ export interface SyncResult {
   unchanged_conditions: number;
   new_listings: TradeCondition[];
   withdrawals: TradeCondition[];
+  is_first_fetch: boolean;
 }
 
 /**
@@ -17,12 +18,17 @@ export function syncToDb(result: FetchResult): SyncResult {
   const db = getDb();
   const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
+  // 初回Fetchかどうかを確認 (fetch_logsが空か)
+  const fetchLogCount = db.prepare('SELECT COUNT(*) as count FROM fetch_logs').get() as { count: number };
+  const isFirstFetch = fetchLogCount.count === 0;
+
   const syncResult: SyncResult = {
     new_conditions: 0,
     updated_conditions: 0,
     unchanged_conditions: 0,
     new_listings: [],
     withdrawals: [],
+    is_first_fetch: isFirstFetch,
   };
 
   // トランザクション開始
@@ -58,11 +64,13 @@ export function syncToDb(result: FetchResult): SyncResult {
           ).run(condition.has_one_ticket ? 1 : 0, now, now, existing.id);
           syncResult.updated_conditions++;
 
-          // 差分検出
-          if (!prevHasOne && condition.has_one_ticket) {
-            syncResult.new_listings.push(condition);
-          } else if (prevHasOne && !condition.has_one_ticket) {
-            syncResult.withdrawals.push(condition);
+          // 初回Fetch時は通知しない
+          if (!isFirstFetch) {
+            if (!prevHasOne && condition.has_one_ticket) {
+              syncResult.new_listings.push(condition);
+            } else if (prevHasOne && !condition.has_one_ticket) {
+              syncResult.withdrawals.push(condition);
+            }
           }
         } else {
           syncResult.unchanged_conditions++;

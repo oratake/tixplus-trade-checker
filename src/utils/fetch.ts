@@ -66,13 +66,16 @@ export function extractVenueName(title: string): string {
 
 /**
  * Fetch結果を構造化する
+ * 各監視条件 (公演日+時間+会場+席種+チケット種別) について、
+ * 複数の出品エントリが存在する場合、どれか1つでも1枚があれば true とする
  */
 export function parseFetchResult(pageData: PageData): FetchResult {
   const props = pageData.props;
   const concertList = props.concertList;
   const parentInfo = props.parentInfo?.parent;
 
-  const conditions: TradeCondition[] = [];
+  // 監視条件をキーで集約
+  const conditionMap = new Map<string, TradeCondition>();
   let oneTicketCount = 0;
 
   for (const key of Object.keys(concertList)) {
@@ -95,23 +98,41 @@ export function parseFetchResult(pageData: PageData): FetchResult {
       const serial = tradeEntry.trade_info?.serial ?? {};
       const hasOneTicket = '1' in serial;
 
-      if (hasOneTicket) {
-        oneTicketCount++;
-      }
+      // 監視条件のキーを生成
+      const conditionKey = [
+        concert.concert_date,
+        concert.op_time,
+        concert.place,
+        concert.seat_type,
+        tradeEntry.ticket_publish_type,
+      ].join('|');
 
-      conditions.push({
-        concert_date: concert.concert_date,
-        op_time: concert.op_time,
-        week: concertInfo.week,
-        place: concert.place,
-        venue_name: extractVenueName(concert.title),
-        seat_type: concert.seat_type,
-        ticket_type: tradeEntry.ticket_publish_type,
-        ticket_type_label: tradeEntry.ticket_publish_type_label,
-        has_one_ticket: hasOneTicket,
-      });
+      const existing = conditionMap.get(conditionKey);
+      if (existing) {
+        // 既存の条件: 1枚があれば true に更新
+        if (hasOneTicket) {
+          existing.has_one_ticket = true;
+        }
+      } else {
+        // 新規の条件
+        conditionMap.set(conditionKey, {
+          concert_date: concert.concert_date,
+          op_time: concert.op_time,
+          week: concertInfo.week,
+          place: concert.place,
+          venue_name: extractVenueName(concert.title),
+          seat_type: concert.seat_type,
+          ticket_type: tradeEntry.ticket_publish_type,
+          ticket_type_label: tradeEntry.ticket_publish_type_label,
+          has_one_ticket: hasOneTicket,
+        });
+      }
     }
   }
+
+  // 集約後の条件を配列に変換
+  const conditions = Array.from(conditionMap.values());
+  oneTicketCount = conditions.filter(c => c.has_one_ticket).length;
 
   return {
     success: true,
