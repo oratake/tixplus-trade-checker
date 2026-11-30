@@ -1,0 +1,27 @@
+{
+  "name": "tixplus-trade-checker",
+  "version": "1.0.0",
+  "description": "チケプラTrade リセール監視・Discord通知アプリ",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "fetch": "tsx src/cli/fetch.ts",
+    "sync": "tsx src/cli/sync.ts",
+    "status": "tsx src/cli/status.ts",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "better-sqlite3": "^11.0.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.0.0"
+  }
+}
