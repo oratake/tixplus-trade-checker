@@ -10,6 +10,7 @@
     "fetch": "tsx src/cli/fetch.ts",
     "sync": "tsx src/cli/sync.ts",
     "status": "tsx src/cli/status.ts",
+    "notify": "tsx src/cli/notify.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

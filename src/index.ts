@@ -2,9 +2,21 @@
 import { fetchWithResult } from './utils/fetch.js';
 import { syncToDb } from './utils/sync.js';
 import { closeDb } from './utils/db.js';
+import { sendNewListingNotification, sendWithdrawalNotification, sendDailyReport } from './utils/discord.js';
 
 /**
- * 単発実行: FetchしてDBに同期する
+ * 現在の時刻が11:30かどうかを確認する (Asia/Tokyo)
+ */
+function is1130(): boolean {
+  const now = new Date();
+  const jst = new Date(now.getTime() + (32 * 60 * 60 * 1000)); // UTC+9
+  const hour = jst.getUTCHours();
+  const minute = jst.getUTCMinutes();
+  return hour === 11 && minute === 30;
+}
+
+/**
+ * 単発実行: FetchしてDBに同期し、必要に応じて通知する
  */
 async function runOnce(): Promise<void> {
   console.log(`[${new Date().toISOString()}] Starting fetch...`);
@@ -31,17 +43,23 @@ async function runOnce(): Promise<void> {
   console.log(`  Updated: ${syncResult.updated_conditions}`);
   console.log(`  Unchanged: ${syncResult.unchanged_conditions}`);
   
-  if (syncResult.new_listings.length > 0) {
-    console.log(`  New listings: ${syncResult.new_listings.length}`);
+  // 差分通知
+  if (!syncResult.is_first_fetch) {
     for (const listing of syncResult.new_listings) {
-      console.log(`    + ${listing.concert_date} ${listing.op_time.slice(0, 5)} ${listing.place} ${listing.venue_name} ${listing.seat_type} ${listing.ticket_type_label}`);
+      console.log(`  Sending new listing notification...`);
+      await sendNewListingNotification(listing);
+    }
+    
+    for (const withdrawal of syncResult.withdrawals) {
+      console.log(`  Sending withdrawal notification...`);
+      await sendWithdrawalNotification(withdrawal);
     }
   }
-  if (syncResult.withdrawals.length > 0) {
-    console.log(`  Withdrawals: ${syncResult.withdrawals.length}`);
-    for (const withdrawal of syncResult.withdrawals) {
-      console.log(`    - ${withdrawal.concert_date} ${withdrawal.op_time.slice(0, 5)} ${withdrawal.place} ${withdrawal.venue_name} ${withdrawal.seat_type} ${withdrawal.ticket_type_label}`);
-    }
+  
+  // 11:30の特別処理
+  if (is1130()) {
+    console.log(`[${new Date().toISOString()}] 11:30 daily report triggered`);
+    await sendDailyReport(result.conditions);
   }
 }
 
