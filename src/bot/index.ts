@@ -210,14 +210,22 @@ export async function startBot(): Promise<Client> {
 
       // Button: 適用
       if (interaction.isButton() && interaction.customId === 'arena_apply') {
-        setArenaFilters(pendingSelection);
-        pendingSelection = [];
-        
+        const toApply = pendingSelection.length > 0 ? pendingSelection : undefined;
+        if (toApply) {
+          setArenaFilters(toApply);
+          pendingSelection = [];
+          console.log(`[Bot] Arena filters applied: ${toApply}`);
+        } else {
+          console.log('[Bot] Apply pressed with no pending selection - no change');
+        }
+
         const { embed, components } = createArenaFilterUI();
         await interaction.update({
           embeds: [embed],
           components,
-          content: '✅ 設定を適用しました',
+          content: toApply
+            ? `✅ 対象会場を適用しました!\n\n適用された会場: ${toApply.join(', ')}`
+            : '⚠️ 適用する会場が選択されていません。Select Menuで会場を選択してください。',
         });
         return;
       }
