@@ -47,6 +47,23 @@ export const ticketCommand: ApplicationCommandData = {
       ],
     },
     {
+      type: ApplicationCommandOptionType.SubcommandGroup,
+      name: 'resale',
+      description: 'リセール監視の実行',
+      options: [
+        {
+          type: ApplicationCommandOptionType.Subcommand,
+          name: 'check',
+          description: 'ワンショットでFetch・差分検出・通知を実行する',
+        },
+        {
+          type: ApplicationCommandOptionType.Subcommand,
+          name: 'reset',
+          description: '出品状態をリセットしてFetchし、現在の出品をサマリ通知する',
+        },
+      ],
+    },
+    {
       type: ApplicationCommandOptionType.Subcommand,
       name: 'help',
       description: 'チケット監視アプリの全コマンドヘルプを表示する',

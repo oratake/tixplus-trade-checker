@@ -7,10 +7,17 @@ import {
   type Interaction,
   type ChatInputCommandInteraction,
 } from 'discord.js';
-import { closeDb } from '../utils/db.js';
+import { closeDb, resetDbState } from '../utils/db.js';
 import { setArenaFilters, getArenaFilters, getArenaOptions } from '../utils/arenas.js';
 import { createArenaFilterUI, decodeValue } from './ui.js';
 import { registerCommands } from './commands.js';
+import { fetchWithResult } from '../utils/fetch.js';
+import { syncToDb } from '../utils/sync.js';
+import {
+  sendNewListingNotification,
+  sendWithdrawalNotification,
+  sendSummaryReport,
+} from '../utils/discord.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -118,6 +125,95 @@ async function handleHelp(interaction: ChatInputCommandInteraction): Promise<voi
 }
 
 /**
+ * /ticket resale check の処理
+ * ワンショットで Fetch → 差分検出 → 通知
+ */
+async function handleResaleCheck(interaction: ChatInputCommandInteraction): Promise<void> {
+  await interaction.deferReply();
+
+  const result = await fetchWithResult();
+
+  if (!result.success) {
+    await interaction.editReply(
+      `❌ Fetch失敗: ${result.error_message ?? '不明なエラー'}`
+    );
+    return;
+  }
+
+  const syncResult = syncToDb(result);
+
+  const lines: string[] = [
+    '🔍 **リセールチェック完了**',
+    '',
+    `📅 公演: ${result.tour_info.title}`,
+    `🎭 公演数: ${result.concert_count}`,
+    `📋 条件数: ${result.condition_count}`,
+    `🎫 1枚出品: ${result.one_ticket_count}件`,
+    '',
+  ];
+
+  if (syncResult.is_first_fetch) {
+    lines.push('🆕 初回Fetch - 状態を保存しました');
+    if (result.one_ticket_count > 0) {
+      await sendSummaryReport(result.conditions, '初期状態レポート（初回実行）');
+      lines.push('📢 初期状態レポートを送信しました');
+    }
+  } else {
+    lines.push(`新規: ${syncResult.new_listings.length}件 / 取り下げ: ${syncResult.withdrawals.length}件 / 変化なし: ${syncResult.unchanged_conditions}件`);
+
+    for (const listing of syncResult.new_listings) {
+      await sendNewListingNotification(listing);
+    }
+    for (const withdrawal of syncResult.withdrawals) {
+      await sendWithdrawalNotification(withdrawal);
+    }
+    if (syncResult.new_listings.length > 0 || syncResult.withdrawals.length > 0) {
+      lines.push('📢 差分通知を送信しました');
+    }
+  }
+
+  await interaction.editReply(lines.join('\n'));
+}
+
+/**
+ * /ticket resale reset の処理
+ * 出品状態をリセット → Fetch → サマリ通知
+ */
+async function handleResaleReset(interaction: ChatInputCommandInteraction): Promise<void> {
+  await interaction.deferReply();
+
+  resetDbState();
+
+  const result = await fetchWithResult();
+
+  if (!result.success) {
+    await interaction.editReply(
+      `❌ Fetch失敗: ${result.error_message ?? '不明なエラー'}`
+    );
+    return;
+  }
+
+  const syncResult = syncToDb(result);
+
+  const lines: string[] = [
+    '🔄 **リセール状態リセット完了**',
+    '',
+    `📋 条件数: ${syncResult.new_conditions}`,
+    `🎫 1枚出品: ${result.one_ticket_count}件`,
+    '',
+  ];
+
+  if (result.one_ticket_count > 0) {
+    await sendSummaryReport(result.conditions, '初期状態レポート（reset実行）');
+    lines.push('📢 サマリ通知を送信しました');
+  } else {
+    lines.push('1枚出品なし - 通知を送信しません');
+  }
+
+  await interaction.editReply(lines.join('\n'));
+}
+
+/**
  * /ticket help の処理
  */
 async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -129,6 +225,11 @@ async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promi
       {
         name: '/ticket arena <サブコマンド>',
         value: '通知対象会場の管理（show-ui / list / reset / help）\n詳細は `/ticket arena help` を参照。',
+        inline: false,
+      },
+      {
+        name: '/ticket resale <サブコマンド>',
+        value: 'リセール監視の実行（check / reset）\n詳細は `/ticket help` で確認。',
         inline: false,
       },
       {
@@ -163,6 +264,18 @@ async function handleSlashCommand(interaction: ChatInputCommandInteraction): Pro
         break;
       case 'help':
         await handleHelp(interaction);
+        break;
+    }
+    return;
+  }
+
+  if (group === 'resale') {
+    switch (subcommand) {
+      case 'check':
+        await handleResaleCheck(interaction);
+        break;
+      case 'reset':
+        await handleResaleReset(interaction);
         break;
     }
     return;
