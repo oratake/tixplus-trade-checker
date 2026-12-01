@@ -40,9 +40,6 @@ function loadEnv(): void {
 loadEnv();
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN ?? '';
 
-// 暫定的な選択状態 (メモリ保持)
-let pendingSelection: string[] = [];
-
 /**
  * /ticket arena show-ui の処理
  */
@@ -194,39 +191,31 @@ export async function startBot(): Promise<Client> {
         return;
       }
 
-      // Select Menu: 会場選択
+      // Select Menu: 会場選択 → 即座にフィルタを適用
       if (interaction.isStringSelectMenu() && interaction.customId === 'arena_select') {
         const selected = interaction.values.map(v => decodeValue(v));
-        pendingSelection = selected;
         console.log(`[Bot] Arena selected: ${selected}`);
+
+        setArenaFilters(selected);
 
         const { embed, components } = createArenaFilterUI();
         await interaction.update({
-          content: `選択された会場: ${selected.length > 0 ? selected.join(', ') : '(全会場)'}\n\n「適用」ボタンで確定してください。`,
           embeds: [embed],
           components,
+          content: selected.length > 0
+            ? `✅ 対象会場を適用しました!\n\n適用された会場: ${selected.join(', ')}`
+            : '✅ 全会場通知にリセットしました',
         });
         return;
       }
 
-      // Button: 適用
+      // Button: 適用 (Select Menu と同じ処理)
       if (interaction.isButton() && interaction.customId === 'arena_apply') {
-        const toApply = pendingSelection.length > 0 ? pendingSelection : undefined;
-        if (toApply) {
-          setArenaFilters(toApply);
-          pendingSelection = [];
-          console.log(`[Bot] Arena filters applied: ${toApply}`);
-        } else {
-          console.log('[Bot] Apply pressed with no pending selection - no change');
-        }
-
         const { embed, components } = createArenaFilterUI();
         await interaction.update({
           embeds: [embed],
           components,
-          content: toApply
-            ? `✅ 対象会場を適用しました!\n\n適用された会場: ${toApply.join(', ')}`
-            : '⚠️ 適用する会場が選択されていません。Select Menuで会場を選択してください。',
+          content: 'Select Menuで会場を選択すると自動適用されます。',
         });
         return;
       }
