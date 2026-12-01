@@ -3,7 +3,7 @@ import {
   Client,
   GatewayIntentBits,
   ActionRowBuilder,
-  SelectMenuBuilder,
+  StringSelectMenuBuilder,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
@@ -12,7 +12,33 @@ import {
 } from 'discord.js';
 import { closeDb } from '../utils/db.js';
 import { getArenaOptions, setArenaFilters, getArenaFilters } from '../utils/arenas.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+/**
+ * .envファイルを読み込む
+ */
+function loadEnv(): void {
+  const envPath = path.resolve(__dirname, '../../.env');
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf-8');
+    for (const line of content.split('\n')) {
+      if (line.startsWith('#') || !line.includes('=')) continue;
+      const [key, ...valueParts] = line.split('=');
+      const value = valueParts.join('=').trim();
+      if (!process.env[key.trim()]) {
+        process.env[key.trim()] = value;
+      }
+    }
+    console.log('[Bot] Loaded .env file');
+  }
+}
+
+loadEnv();
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN ?? '';
 const CHANNEL_ID = process.env.DISCORD_CHANNEL_ID ?? '';
 
@@ -21,23 +47,46 @@ let pendingSelection: string[] = [];
 
 /**
  * 会場Select Menuを生成する
+ * valueはASCII文字で25〜100文字である必要があるため、会場名をエンコードする
+ * maxValuesは会場数に合わせる (Discord APIの制約)
  */
-function createArenaSelectMenu(): SelectMenuBuilder {
+function createArenaSelectMenu(): StringSelectMenuBuilder {
   const options = getArenaOptions();
+  const maxValues = Math.min(options.length, 25);
   
-  return new SelectMenuBuilder()
+  return new StringSelectMenuBuilder()
     .setCustomId('arena_select')
     .setPlaceholder('通知対象会場を選択してください (複数選択可)')
     .setMinValues(0)
-    .setMaxValues(25)
+    .setMaxValues(maxValues)
     .addOptions(
       options.map(opt => ({
         label: opt.enabled ? `✅ ${opt.name}` : opt.name,
-        value: opt.name,
+        value: encodeValue(opt.name),
         description: opt.enabled ? '通知対象' : '通知対象外',
-        default: opt.enabled,
       }))
     );
+}
+
+/**
+ * 会場名をASCII文字列にエンコードする (25〜100文字)
+ * 例: "横浜アリーナ" → "arena_8B2C_540D_..." (hexエンコード + パディング)
+ */
+function encodeValue(name: string): string {
+  const hex = Buffer.from(name, 'utf-8').toString('hex');
+  const encoded = `arena_${hex}`;
+  if (encoded.length >= 25) return encoded.slice(0, 100);
+  return encoded.padEnd(25, '_');
+}
+
+/**
+ * エンコードされたvalueから会場名を復元する
+ */
+function decodeValue(value: string): string {
+  const prefix = 'arena_';
+  if (!value.startsWith(prefix)) return value;
+  const hex = value.slice(prefix.length).replace(/_+$/, '');
+  return Buffer.from(hex, 'hex').toString('utf-8');
 }
 
 /**
@@ -103,20 +152,29 @@ export async function startBot(): Promise<Client> {
     ],
   });
 
-  client.once('ready', () => {
+  client.once('clientReady', () => {
     console.log(`[Bot] Logged in as ${client.user?.tag}`);
+    console.log(`[Bot] CHANNEL_ID: ${CHANNEL_ID || '(not set)'}`);
     
     // 起動時にチャンネルへUIを送信
     if (CHANNEL_ID) {
-      const channel = client.channels.cache.get(CHANNEL_ID);
-      if (channel && 'send' in channel) {
-        const { embed, components } = createArenaFilterUI();
-        channel.send({ embeds: [embed], components }).then(() => {
-          console.log(`[Bot] UI sent to channel ${CHANNEL_ID}`);
-        }).catch(err => {
-          console.error('[Bot] Failed to send UI:', err);
-        });
-      }
+      console.log('[Bot] Fetching channel...');
+      client.channels.fetch(CHANNEL_ID).then(channel => {
+        if (channel && 'send' in channel) {
+          const { embed, components } = createArenaFilterUI();
+          channel.send({ embeds: [embed], components }).then(() => {
+            console.log(`[Bot] UI sent to channel ${CHANNEL_ID}`);
+          }).catch(err => {
+            console.error('[Bot] Failed to send UI:', err);
+          });
+        } else {
+          console.error('[Bot] Channel not found or cannot send');
+        }
+      }).catch(err => {
+        console.error('[Bot] Failed to fetch channel:', err);
+      });
+    } else {
+      console.warn('[Bot] CHANNEL_ID not set, skipping UI send');
     }
   });
 
@@ -125,7 +183,7 @@ export async function startBot(): Promise<Client> {
     try {
       // Select Menu: 会場選択
       if (interaction.isStringSelectMenu() && interaction.customId === 'arena_select') {
-        const selected = interaction.values;
+        const selected = interaction.values.map(v => decodeValue(v));
         pendingSelection = selected;
         console.log(`[Bot] Arena selected: ${selected}`);
         
