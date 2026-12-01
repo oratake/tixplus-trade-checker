@@ -1,5 +1,6 @@
 import type { TradeCondition } from '../types/index.js';
 import { getDb } from './db.js';
+import { isArenaEnabled } from './arenas.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -67,8 +68,13 @@ export async function sendDiscordMessage(content: string): Promise<boolean> {
  * 新規出品通知を送信する
  */
 export async function sendNewListingNotification(condition: TradeCondition): Promise<boolean> {
+  if (!isArenaEnabled(condition.venue_name)) {
+    console.log(`[Discord] Skipping notification for disabled arena: ${condition.venue_name}`);
+    return false;
+  }
+
   const now = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
-  
+
   const message = [
     '🎫 **新規出品を検出**',
     '',
@@ -123,7 +129,7 @@ export async function sendDailyReport(conditions: TradeCondition[]): Promise<boo
  */
 export async function sendSummaryReport(conditions: TradeCondition[], title: string): Promise<boolean> {
   const now = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
-  const oneTicketConditions = conditions.filter(c => c.has_one_ticket);
+  const oneTicketConditions = conditions.filter(c => c.has_one_ticket && isArenaEnabled(c.venue_name));
   
   let message: string;
   
