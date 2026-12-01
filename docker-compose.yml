@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  tixplus-trade-checker:
+    build: .
+    container_name: tixplus-trade-checker
+    restart: unless-stopped
+    environment:
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
+      - TZ=Asia/Tokyo
+    volumes:
+      - ./data:/app/data
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

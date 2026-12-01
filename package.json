@@ -7,6 +7,7 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/index.ts",
+    "scheduler": "tsx src/scheduler.ts",
     "fetch": "tsx src/cli/fetch.ts",
     "sync": "tsx src/cli/sync.ts",
     "status": "tsx src/cli/status.ts",
@@ -17,11 +18,13 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "better-sqlite3": "^11.0.0"
+    "better-sqlite3": "^11.0.0",
+    "node-cron": "^4.6.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.0.0",
+    "@types/node-cron": "^3.0.11",
     "tsx": "^4.23.15",
     "typescript": "^5.0.0"
   }
