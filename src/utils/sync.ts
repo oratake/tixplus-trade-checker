@@ -8,7 +8,18 @@ export interface SyncResult {
   unchanged_conditions: number;
   new_listings: TradeCondition[];
   withdrawals: TradeCondition[];
+  /** 12:00以降に検出された1枚出品（再通知用） */
+  post_deadline_listings: TradeCondition[];
   is_first_fetch: boolean;
+}
+
+/**
+ * 現在のJST時刻が12:00以降かどうかを確認する
+ */
+function isPostDeadline(): boolean {
+  const now = new Date();
+  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return jst.getUTCHours() >= 12;
 }
 
 /**
@@ -29,6 +40,7 @@ export function syncToDb(result: FetchResult): SyncResult {
     unchanged_conditions: 0,
     new_listings: [],
     withdrawals: [],
+    post_deadline_listings: [],
     is_first_fetch: isFirstFetch,
   };
 
@@ -58,6 +70,11 @@ export function syncToDb(result: FetchResult): SyncResult {
           'INSERT INTO trade_conditions (concert_id, ticket_type, has_one_ticket, last_updated_at) VALUES (?, ?, ?, ?)'
         ).run(concertId, condition.ticket_type, condition.has_one_ticket ? 1 : 0, now);
         syncResult.new_conditions++;
+
+        // 12:00以降に新規検出された1枚出品は再通知対象
+        if (!isFirstFetch && condition.has_one_ticket && isPostDeadline()) {
+          syncResult.post_deadline_listings.push(condition);
+        }
       } else {
         // 既存条件
         const prevHasOne = existing.has_one_ticket === 1;

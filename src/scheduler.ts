@@ -3,7 +3,7 @@ import cron from 'node-cron';
 import { fetchWithResult } from './utils/fetch.js';
 import { syncToDb } from './utils/sync.js';
 import { closeDb } from './utils/db.js';
-import { sendNewListingNotification, sendWithdrawalNotification, sendDailyReport, sendSummaryReport } from './utils/discord.js';
+import { sendNewListingNotification, sendDailyReport, sendSummaryReport } from './utils/discord.js';
 
 /**
  * 現在の時刻が11:30かどうかを確認する (Asia/Tokyo)
@@ -55,16 +55,17 @@ async function runMonitoring(): Promise<void> {
       return;
     }
     
-    // 差分通知
+    // 差分通知（新規出品のみ）
     if (!syncResult.is_first_fetch) {
       for (const listing of syncResult.new_listings) {
         console.log(`  Sending new listing notification...`);
         await sendNewListingNotification(listing);
       }
-      
-      for (const withdrawal of syncResult.withdrawals) {
-        console.log(`  Sending withdrawal notification...`);
-        await sendWithdrawalNotification(withdrawal);
+
+      // 12:00以降に新規検出された1枚出品は再通知
+      for (const listing of syncResult.post_deadline_listings) {
+        console.log(`  Sending post-deadline notification...`);
+        await sendNewListingNotification(listing);
       }
     }
     

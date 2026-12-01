@@ -15,7 +15,6 @@ import { fetchWithResult } from '../utils/fetch.js';
 import { syncToDb } from '../utils/sync.js';
 import {
   sendNewListingNotification,
-  sendWithdrawalNotification,
   sendSummaryReport,
 } from '../utils/discord.js';
 import fs from 'fs';
@@ -159,16 +158,16 @@ async function handleResaleCheck(interaction: ChatInputCommandInteraction): Prom
       lines.push('📢 初期状態レポートを送信しました');
     }
   } else {
-    lines.push(`新規: ${syncResult.new_listings.length}件 / 取り下げ: ${syncResult.withdrawals.length}件 / 変化なし: ${syncResult.unchanged_conditions}件`);
+    lines.push(`新規: ${syncResult.new_listings.length}件 / 変化なし: ${syncResult.unchanged_conditions}件`);
 
     for (const listing of syncResult.new_listings) {
       await sendNewListingNotification(listing);
     }
-    for (const withdrawal of syncResult.withdrawals) {
-      await sendWithdrawalNotification(withdrawal);
+    for (const listing of syncResult.post_deadline_listings) {
+      await sendNewListingNotification(listing);
     }
-    if (syncResult.new_listings.length > 0 || syncResult.withdrawals.length > 0) {
-      lines.push('📢 差分通知を送信しました');
+    if (syncResult.new_listings.length > 0 || syncResult.post_deadline_listings.length > 0) {
+      lines.push('📢 新規出品通知を送信しました');
     }
   }
 
