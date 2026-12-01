@@ -418,11 +418,10 @@ export async function startBot(): Promise<Client> {
       // Button: リセット (全会場)
       if (interaction.isButton() && interaction.customId === 'arena_reset') {
         setArenaFilters([]);
-        
-        const { embed, components } = createArenaFilterUI();
+
         await interaction.update({
-          embeds: [embed],
-          components,
+          embeds: [],
+          components: [],
           content: '✅ 全会場通知にリセットしました',
         });
         return;
