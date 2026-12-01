@@ -127,28 +127,13 @@ async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promi
     .setDescription('チケット監視アプリのコマンド一覧')
     .addFields(
       {
-        name: '/ticket arena show-ui',
-        value: '会場フィルタUI (Select Menu) を表示。Select Menuで会場を選択すると即座に適用されます。',
+        name: '/ticket arena <サブコマンド>',
+        value: '通知対象会場の管理（show-ui / list / reset / help）\n詳細は `/ticket arena help` を参照。',
         inline: false,
       },
       {
-        name: '/ticket arena list',
-        value: '現在の通知対象会場の一覧を表示。',
-        inline: false,
-      },
-      {
-        name: '/ticket arena reset',
-        value: '全会場通知にリセット。',
-        inline: false,
-      },
-      {
-        name: '/ticket arena help',
-        value: 'arenaコマンドのヘルプを表示。',
-        inline: false,
-      },
-      {
-        name: '会場フィルタの仕組み',
-        value: 'Select Menuで会場を選択 → 即座にDBへ保存 → UIが閉じる。\n空選択 = 全会場通知。\n通知は選択された会場のみ対象になります。',
+        name: '/ticket help',
+        value: 'このヘルプを表示。',
         inline: false,
       }
     );
