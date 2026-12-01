@@ -245,6 +245,40 @@ async function handleResaleResetSilent(interaction: ChatInputCommandInteraction)
 }
 
 /**
+ * /ticket resale help の処理
+ */
+async function handleResaleHelp(interaction: ChatInputCommandInteraction): Promise<void> {
+  const embed = new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle('📖 /ticket resale ヘルプ')
+    .setDescription('リセール監視コマンド')
+    .addFields(
+      {
+        name: '/ticket resale check',
+        value: 'ワンショットでFetch・差分検出・通知を実行。`npm run once` と同等。',
+        inline: false,
+      },
+      {
+        name: '/ticket resale reset',
+        value: '出品状態をリセットしてFetchし、現在の出品をサマリ通知。`npm run reset` と同等。',
+        inline: false,
+      },
+      {
+        name: '/ticket resale reset-silent',
+        value: '出品状態をリセットしてFetchする（通知なし）。`npm run reset-silent` と同等。',
+        inline: false,
+      },
+      {
+        name: '通知ルール',
+        value: '新規出品（false→true）のみ通知。\n12:00以降に新規検出された1枚出品は再通知。\n取り下げ（true→false）は通知しない。',
+        inline: false,
+      }
+    );
+
+  await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+}
+
+/**
  * /ticket help の処理
  */
 async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -260,7 +294,7 @@ async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promi
       },
       {
         name: '/ticket resale <サブコマンド>',
-        value: 'リセール監視の実行（check / reset / reset-silent）\ncheck: ワンショットFetch・通知\nreset: リセット+Fetch+サマリ通知\nreset-silent: リセット+Fetch（通知なし）',
+        value: 'リセール監視の実行（check / reset / reset-silent / help）\n詳細は `/ticket resale help` を参照。',
         inline: false,
       },
       {
@@ -310,6 +344,9 @@ async function handleSlashCommand(interaction: ChatInputCommandInteraction): Pro
         break;
       case 'reset-silent':
         await handleResaleResetSilent(interaction);
+        break;
+      case 'help':
+        await handleResaleHelp(interaction);
         break;
     }
     return;
