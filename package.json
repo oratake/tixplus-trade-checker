@@ -11,7 +11,6 @@
     "reset-silent": "tsx src/cli/reset-silent.ts",
     "force-reset": "tsx src/cli/force-reset.ts",
     "scheduler": "tsx src/scheduler.ts",
-    "test-scheduler": "tsx src/scheduler-test.ts",
     "fetch": "tsx src/cli/fetch.ts",
     "sync": "tsx src/cli/sync.ts",
     "status": "tsx src/cli/status.ts",
