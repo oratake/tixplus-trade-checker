@@ -20,7 +20,7 @@ function is1130(): boolean {
 /**
  * 監視実行
  */
-async function runMonitoring(): Promise<void> {
+export async function runMonitoring(): Promise<void> {
   const timestamp = new Date().toISOString();
   console.log(`[${timestamp}] Starting monitoring run...`);
   
