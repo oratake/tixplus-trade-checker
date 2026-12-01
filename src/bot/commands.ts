@@ -61,6 +61,11 @@ export const ticketCommand: ApplicationCommandData = {
           name: 'reset',
           description: '出品状態をリセットしてFetchし、現在の出品をサマリ通知する',
         },
+        {
+          type: ApplicationCommandOptionType.Subcommand,
+          name: 'reset-silent',
+          description: '出品状態をリセットしてFetchする（通知なし）',
+        },
       ],
     },
     {

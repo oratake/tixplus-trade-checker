@@ -213,6 +213,38 @@ async function handleResaleReset(interaction: ChatInputCommandInteraction): Prom
 }
 
 /**
+ * /ticket resale reset-silent の処理
+ * 出品状態をリセット → Fetch → DB同期（通知なし）
+ */
+async function handleResaleResetSilent(interaction: ChatInputCommandInteraction): Promise<void> {
+  await interaction.deferReply();
+
+  resetDbState();
+
+  const result = await fetchWithResult();
+
+  if (!result.success) {
+    await interaction.editReply(
+      `❌ Fetch失敗: ${result.error_message ?? '不明なエラー'}`
+    );
+    return;
+  }
+
+  const syncResult = syncToDb(result);
+
+  const lines: string[] = [
+    '🔄 **リセール状態リセット完了（通知なし）**',
+    '',
+    `📋 条件数: ${syncResult.new_conditions}`,
+    `🎫 1枚出品: ${result.one_ticket_count}件`,
+    '',
+    '🔕 通知は送信していません',
+  ];
+
+  await interaction.editReply(lines.join('\n'));
+}
+
+/**
  * /ticket help の処理
  */
 async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -228,7 +260,7 @@ async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promi
       },
       {
         name: '/ticket resale <サブコマンド>',
-        value: 'リセール監視の実行（check / reset）\n詳細は `/ticket help` で確認。',
+        value: 'リセール監視の実行（check / reset / reset-silent）\ncheck: ワンショットFetch・通知\nreset: リセット+Fetch+サマリ通知\nreset-silent: リセット+Fetch（通知なし）',
         inline: false,
       },
       {
@@ -275,6 +307,9 @@ async function handleSlashCommand(interaction: ChatInputCommandInteraction): Pro
         break;
       case 'reset':
         await handleResaleReset(interaction);
+        break;
+      case 'reset-silent':
+        await handleResaleResetSilent(interaction);
         break;
     }
     return;

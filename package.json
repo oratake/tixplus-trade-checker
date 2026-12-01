@@ -8,6 +8,7 @@
     "build": "tsc",
     "once": "tsx src/index.ts",
     "reset": "tsx src/cli/reset.ts",
+    "reset-silent": "tsx src/cli/reset-silent.ts",
     "force-reset": "tsx src/cli/force-reset.ts",
     "scheduler": "tsx src/scheduler.ts",
     "fetch": "tsx src/cli/fetch.ts",
