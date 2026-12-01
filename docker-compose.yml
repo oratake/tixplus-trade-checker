@@ -1,12 +1,11 @@
-version: '3.8'
-
 services:
   tixplus-trade-checker:
     build: .
     container_name: tixplus-trade-checker
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
-      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
       - TZ=Asia/Tokyo
     volumes:
       - ./data:/app/data
