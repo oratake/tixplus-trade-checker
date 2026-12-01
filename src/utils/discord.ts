@@ -141,6 +141,7 @@ export async function sendSummaryReport(conditions: TradeCondition[], title: str
       '',
       `確認できた条件数：0件`,
       `🕐 ${now}`,
+      '🔗 https://trade.tixplus.jp/artists/tour/15257',
     ].join('\n');
   } else {
     const lines = oneTicketConditions.map(c => 
@@ -155,6 +156,7 @@ export async function sendSummaryReport(conditions: TradeCondition[], title: str
       '',
       `確認できた条件数：${oneTicketConditions.length}件`,
       `🕐 ${now}`,
+      '🔗 https://trade.tixplus.jp/artists/tour/15257',
     ].join('\n');
   }
 
