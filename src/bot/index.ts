@@ -199,11 +199,12 @@ export async function startBot(): Promise<Client> {
         const selected = interaction.values.map(v => decodeValue(v));
         pendingSelection = selected;
         console.log(`[Bot] Arena selected: ${selected}`);
-        
+
+        const { embed, components } = createArenaFilterUI();
         await interaction.update({
-          content: `✅ 対象会場を適用しました!\n\n選択された会場: ${selected.length > 0 ? selected.join(', ') : '(全会場)'}`,
-          embeds: [],
-          components: [],
+          content: `選択された会場: ${selected.length > 0 ? selected.join(', ') : '(全会場)'}\n\n「適用」ボタンで確定してください。`,
+          embeds: [embed],
+          components,
         });
         return;
       }
