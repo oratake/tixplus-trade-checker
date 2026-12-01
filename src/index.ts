@@ -2,7 +2,7 @@
 import { fetchWithResult } from './utils/fetch.js';
 import { syncToDb } from './utils/sync.js';
 import { closeDb } from './utils/db.js';
-import { sendNewListingNotification, sendWithdrawalNotification, sendDailyReport } from './utils/discord.js';
+import { sendNewListingNotification, sendWithdrawalNotification, sendDailyReport, sendSummaryReport } from './utils/discord.js';
 
 /**
  * 現在の時刻が11:30かどうかを確認する (Asia/Tokyo)
@@ -37,11 +37,18 @@ async function runOnce(): Promise<void> {
   
   console.log(`[${new Date().toISOString()}] Sync complete`);
   if (syncResult.is_first_fetch) {
-    console.log('  First fetch - saving initial state (no notifications)');
+    console.log('  First fetch - saving initial state');
   }
   console.log(`  New: ${syncResult.new_conditions}`);
   console.log(`  Updated: ${syncResult.updated_conditions}`);
   console.log(`  Unchanged: ${syncResult.unchanged_conditions}`);
+  
+  // 初回実行: 1枚出品があればサマリ通知
+  if (syncResult.is_first_fetch && result.one_ticket_count > 0) {
+    console.log(`  First fetch with ${result.one_ticket_count} listings - sending summary`);
+    await sendSummaryReport(result.conditions, '初期状態レポート（初回実行）');
+    return;
+  }
   
   // 差分通知
   if (!syncResult.is_first_fetch) {

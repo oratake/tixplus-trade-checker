@@ -115,6 +115,13 @@ export async function sendWithdrawalNotification(condition: TradeCondition): Pro
  * 11:30の当日状況報告を送信する
  */
 export async function sendDailyReport(conditions: TradeCondition[]): Promise<boolean> {
+  return sendSummaryReport(conditions, '本日のリセール状況（11:30）');
+}
+
+/**
+ * サマリ報告を送信する (初回実行・11:30報告で共用)
+ */
+export async function sendSummaryReport(conditions: TradeCondition[], title: string): Promise<boolean> {
   const now = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
   const oneTicketConditions = conditions.filter(c => c.has_one_ticket);
   
@@ -122,7 +129,7 @@ export async function sendDailyReport(conditions: TradeCondition[]): Promise<boo
   
   if (oneTicketConditions.length === 0) {
     message = [
-      '**本日のリセール状況（11:30）**',
+      `**${title}**`,
       '',
       '1枚出品は確認できませんでした。',
       '',
@@ -135,7 +142,7 @@ export async function sendDailyReport(conditions: TradeCondition[]): Promise<boo
     );
     
     message = [
-      '**本日のリセール状況（11:30）**',
+      `**${title}**`,
       '',
       '1枚出品を確認できた条件：',
       ...lines,
