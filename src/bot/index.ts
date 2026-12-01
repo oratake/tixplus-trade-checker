@@ -191,17 +191,16 @@ export async function startBot(): Promise<Client> {
         return;
       }
 
-      // Select Menu: 会場選択 → 即座にフィルタを適用
+      // Select Menu: 会場選択 → 即座にフィルタを適用 → UIを閉じる
       if (interaction.isStringSelectMenu() && interaction.customId === 'arena_select') {
         const selected = interaction.values.map(v => decodeValue(v));
         console.log(`[Bot] Arena selected: ${selected}`);
 
         setArenaFilters(selected);
 
-        const { embed, components } = createArenaFilterUI();
         await interaction.update({
-          embeds: [embed],
-          components,
+          embeds: [],
+          components: [],
           content: selected.length > 0
             ? `✅ 対象会場を適用しました!\n\n適用された会場: ${selected.join(', ')}`
             : '✅ 全会場通知にリセットしました',
