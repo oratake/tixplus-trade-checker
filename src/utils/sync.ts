@@ -8,18 +8,35 @@ export interface SyncResult {
   unchanged_conditions: number;
   new_listings: TradeCondition[];
   withdrawals: TradeCondition[];
-  /** 12:00以降に検出された1枚出品（再通知用） */
+  /** 12:00境界をまたいだ際にリセットされた1枚出品（再通知用） */
   post_deadline_listings: TradeCondition[];
   is_first_fetch: boolean;
 }
 
 /**
- * 現在のJST時刻が12:00以降かどうかを確認する
+ * JST 日付文字列 (YYYY-MM-DD) を返す
  */
-function isPostDeadline(): boolean {
-  const now = new Date();
-  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+function jstDate(d: Date): string {
+  return new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * JST 時刻が 12:00 以降か確認する
+ */
+function isAfter12Jst(d: Date): boolean {
+  const jst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
   return jst.getUTCHours() >= 12;
+}
+
+/**
+ * 前回 Fetch と今回 Fetch で 12:00 境界をまたいだか確認する
+ * 条件: 同日 かつ 前回 < 12:00 かつ 今回 >= 12:00
+ */
+function crossedDeadline(prevFetchedAt: string | null): boolean {
+  if (!prevFetchedAt) return false;
+  const prev = new Date(prevFetchedAt.replace(' ', 'T') + 'Z');
+  const now = new Date();
+  return jstDate(prev) === jstDate(now) && !isAfter12Jst(prev) && isAfter12Jst(now);
 }
 
 /**
@@ -33,6 +50,14 @@ export function syncToDb(result: FetchResult): SyncResult {
   // 初回Fetchかどうかを確認 (fetch_logsが空か)
   const fetchLogCount = db.prepare('SELECT COUNT(*) as count FROM fetch_logs').get() as { count: number };
   const isFirstFetch = fetchLogCount.count === 0;
+
+  // 前回Fetch日時を取得
+  const lastFetch = db.prepare(
+    'SELECT fetched_at FROM fetch_logs ORDER BY fetched_at DESC LIMIT 1'
+  ).get() as { fetched_at: string } | undefined;
+
+  // 12:00境界をまたいだか確認（同日 かつ 前回<12:00 かつ 今回>=12:00）
+  const deadlineCrossed = !isFirstFetch && crossedDeadline(lastFetch?.fetched_at ?? null);
 
   const syncResult: SyncResult = {
     new_conditions: 0,
@@ -55,6 +80,12 @@ export function syncToDb(result: FetchResult): SyncResult {
     // concertsテーブルを更新
     const concertIdMap = upsertConcerts(db, result);
 
+    // 12:00境界をまたいだ場合: has_one_ticket を全件 0 にリセット
+    if (deadlineCrossed) {
+      db.prepare('UPDATE trade_conditions SET has_one_ticket = 0, last_updated_at = ?').run(now);
+      console.log('[Sync] Deadline crossed (12:00) - reset all has_one_ticket to 0');
+    }
+
     // trade_conditionsテーブルを更新
     for (const condition of result.conditions) {
       const concertId = concertIdMap.get(getConcertKey(condition));
@@ -71,8 +102,8 @@ export function syncToDb(result: FetchResult): SyncResult {
         ).run(concertId, condition.ticket_type, condition.has_one_ticket ? 1 : 0, now);
         syncResult.new_conditions++;
 
-        // 12:00以降に新規検出された1枚出品は再通知対象
-        if (!isFirstFetch && condition.has_one_ticket && isPostDeadline()) {
+        // 12:00境界をまたいだ場合、新規条件の1枚出品は再通知対象
+        if (deadlineCrossed && condition.has_one_ticket) {
           syncResult.post_deadline_listings.push(condition);
         }
       } else {
