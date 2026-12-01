@@ -1,4 +1,5 @@
 import {
+  ApplicationCommandOptionType,
   REST,
   Routes,
   type ApplicationCommandData,
@@ -7,33 +8,39 @@ import {
 /**
  * Slash Command の定義
  * /ticket arena <show-ui | list | reset | help>
+ *
+ * オプション型の数値:
+ *   Subcommand      = 1
+ *   SubcommandGroup = 2
+ *   String          = 3
+ *   Integer         = 4
  */
 export const ticketCommand: ApplicationCommandData = {
   name: 'ticket',
   description: 'チケット監視アプリのコマンド',
   options: [
     {
-      type: 1, // SUBCOMMAND_GROUP
+      type: ApplicationCommandOptionType.SubcommandGroup,
       name: 'arena',
       description: '通知対象会場の管理',
       options: [
         {
-          type: 4, // SUBCOMMAND
+          type: ApplicationCommandOptionType.Subcommand,
           name: 'show-ui',
           description: '会場フィルタUIを表示する',
         },
         {
-          type: 4, // SUBCOMMAND
+          type: ApplicationCommandOptionType.Subcommand,
           name: 'list',
           description: '通知対象会場の一覧を表示する',
         },
         {
-          type: 4, // SUBCOMMAND
+          type: ApplicationCommandOptionType.Subcommand,
           name: 'reset',
           description: '全会場通知にリセットする',
         },
         {
-          type: 4, // SUBCOMMAND
+          type: ApplicationCommandOptionType.Subcommand,
           name: 'help',
           description: 'arenaコマンドのヘルプを表示する',
         },
