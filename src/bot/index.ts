@@ -214,34 +214,16 @@ async function handleResaleReset(interaction: ChatInputCommandInteraction): Prom
 
 /**
  * /ticket resale reset-silent の処理
- * 出品状態をリセット → Fetch → DB同期（通知なし）
+ * 出品状態をリセットのみ（Fetchなし・通知なし）
  */
 async function handleResaleResetSilent(interaction: ChatInputCommandInteraction): Promise<void> {
-  await interaction.deferReply();
-
   resetDbState();
 
-  const result = await fetchWithResult();
-
-  if (!result.success) {
-    await interaction.editReply(
-      `❌ Fetch失敗: ${result.error_message ?? '不明なエラー'}`
-    );
-    return;
-  }
-
-  const syncResult = syncToDb(result);
-
-  const lines: string[] = [
-    '🔄 **リセール状態リセット完了（通知なし）**',
-    '',
-    `📋 条件数: ${syncResult.new_conditions}`,
-    `🎫 1枚出品: ${result.one_ticket_count}件`,
-    '',
-    '🔕 通知は送信していません',
-  ];
-
-  await interaction.editReply(lines.join('\n'));
+  await interaction.reply(
+    '🔄 **出品状態をリセットしました**\n\n' +
+    'trade_conditions / fetch_logs / notifications をクリアしました。\n' +
+    'Fetch は実行していません。'
+  );
 }
 
 /**
