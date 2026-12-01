@@ -26,25 +26,36 @@ export DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."
 
 ## 使い方
 
-```bash
-# 単発でFetchしてDBに同期
-npm run sync
+### 本番運用
 
+```bash
+# ワンショット実行 (Fetch → 差分通知)
+npm run once
+
+# クリーンワンショット実行 (状態を消去 → Fetch → 全出品をサマリ通知)
+npm run reset
+
+# 通知テスト (Discordにテストメッセージを送信)
+npm run test-notify
+
+# ステータス確認 (DBの状態を表示)
+npm run status
+
+# 常駐実行 (node-cronで定期監視)
+npm run scheduler
+```
+
+### 開発・デバッグ
+
+```bash
 # 取得結果を確認 (DBに保存しない)
 npm run fetch
 
-# DBのステータスを確認
-npm run status
+# FetchしてDBに同期 (通知しない)
+npm run sync
 
 # ビルド
 npm run build
-```
-
-## 開発
-
-```bash
-# TypeScriptで開発
-npx tsx src/index.ts
 ```
 
 ## プロジェクト構成

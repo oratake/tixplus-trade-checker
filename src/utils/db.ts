@@ -46,3 +46,15 @@ export function closeDb(): void {
     db = null;
   }
 }
+
+/**
+ * DBの状態をリセットする (trade_conditions と notifications をクリア)
+ * クリーンワンショット実行用
+ */
+export function resetDbState(): void {
+  const database = getDb();
+  database.exec('DELETE FROM notifications');
+  database.exec('DELETE FROM trade_conditions');
+  database.exec('DELETE FROM fetch_logs');
+  console.log('[DB] State reset (trade_conditions, fetch_logs, notifications cleared)');
+}
