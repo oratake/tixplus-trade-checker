@@ -27,7 +27,27 @@ Phase 1の調査結果に基づいて設計する。実際のデータ構造:
 
 ---
 
-### 2. concerts (公演日・会場情報)
+### 2. arenas (会場マスタ)
+
+| カラム | 型 | 制約 | 説明 |
+|---|---|---|---|
+| id | INTEGER | PRIMARY KEY AUTOINCREMENT | 内部ID |
+| tour_id | INTEGER | NOT NULL | 親tours.tour_id |
+| arena_name | TEXT | NOT NULL | 会場名 |
+| place | TEXT | NOT NULL | 会場都道府県 |
+| created_at | TEXT | NOT NULL DEFAULT (datetime('now')) | 作成日時 |
+| updated_at | TEXT | NOT NULL DEFAULT (datetime('now')) | 更新日時 |
+| UNIQUE(tour_id, arena_name) | | | 同一公演内の会場名は一意 |
+
+**役割:** 会場名をマスタ情報として管理。Discord BotのSelect Menuで使用する。
+
+**リセット動作:**
+- `reset`: 保持 (マスタ情報)
+- `force-reset`: 削除
+
+---
+
+### 3. concerts (公演日・会場情報)
 
 | カラム | 型 | 制約 | 説明 |
 |---|---|---|---|
@@ -38,7 +58,7 @@ Phase 1の調査結果に基づいて設計する。実際のデータ構造:
 | op_time | TEXT | NOT NULL | 開演時間 (HH:MM:SS) |
 | week | TEXT | NOT NULL | 曜日 (月/火/水/木/金/土/日) |
 | place | TEXT | NOT NULL | 会場都道府県 |
-| venue_name | TEXT | NOT NULL | 会場名 (titleから抽出) |
+| arena_name | TEXT | NOT NULL | 会場名 |
 | seat_type | TEXT | NOT NULL | 席種 |
 | created_at | TEXT | NOT NULL DEFAULT (datetime('now')) | 作成日時 |
 | updated_at | TEXT | NOT NULL DEFAULT (datetime('now')) | 更新日時 |
@@ -46,13 +66,9 @@ Phase 1の調査結果に基づいて設計する。実際のデータ構造:
 
 **役割:** 各公演日・会場の情報を保持。
 
-**venue_nameの抽出方法:**
-- `concert.title` の形式: "【18:00開演】あなぶきアリーナ香川"
-- `【...】` の部分を除去して会場名を抽出
-
 ---
 
-### 3. trade_conditions (監視条件・状態)
+### 4. trade_conditions (監視条件・状態)
 
 | カラム | 型 | 制約 | 説明 |
 |---|---|---|---|
@@ -67,13 +83,35 @@ Phase 1の調査結果に基づいて設計する。実際のデータ構造:
 
 **役割:** 各監視条件の状態を保持。差分検出の核心。
 
-**状態遷移:**
-- `has_one_ticket`: false → true = 新規出品
-- `has_one_ticket`: true → false = 出品取り下げ
+**リセット動作:**
+- `reset`: 削除 (状態情報)
+- `force-reset`: 削除
 
 ---
 
-### 4. fetch_logs (Fetch履歴)
+### 5. arena_filters (通知対象会場フィルタ)
+
+| カラム | 型 | 制約 | 説明 |
+|---|---|---|---|
+| id | INTEGER | PRIMARY KEY AUTOINCREMENT | 内部ID |
+| tour_id | INTEGER | NOT NULL | 親tours.tour_id |
+| arena_name | TEXT | NOT NULL | 通知対象の会場名 |
+| created_at | TEXT | NOT NULL DEFAULT (datetime('now')) | 作成日時 |
+| UNIQUE(tour_id, arena_name) | | | 同一公演内の会場名は一意 |
+
+**役割:** Discord BotのSelect Menuで選択された通知対象会장을管理。
+
+**動作:**
+- テーブルが空の場合: 全会場通知
+- 行が存在する場合: 指定した会場のみ通知
+
+**リセット動作:**
+- `reset`: 保持 (ユーザー設定)
+- `force-reset`: 削除
+
+---
+
+### 6. fetch_logs (Fetch履歴)
 
 | カラム | 型 | 制約 | 説明 |
 |---|---|---|---|
@@ -92,19 +130,26 @@ Phase 1の調査結果に基づいて設計する。実際のデータ構造:
 
 ---
 
-### 5. notifications (通知履歴)
+### 7. notifications (通知履歴)
 
 | カラム | 型 | 制約 | 説明 |
 |---|---|---|---|
 | id | INTEGER | PRIMARY KEY AUTOINCREMENT | 内部ID |
 | condition_id | INTEGER | NOT NULL, FOREIGN KEY → trade_conditions.id | 対象監視条件 |
-| notification_type | TEXT | NOT NULL | new_listing / withdrawal / daily_report |
+| notification_type | TEXT | NOT NULL | new_listing / withdrawal / daily_report / summary |
 | notified_at | TEXT | NOT NULL | 通知送信日時 (Asia/Tokyo) |
 | success | BOOLEAN | NOT NULL | 送信成功か |
 | error_message | TEXT | | エラーメッセージ (失敗時) |
 | created_at | TEXT | NOT NULL DEFAULT (datetime('now')) | 作成日時 |
 
 **役割:** Discord通知の履歴を記録。
+
+## リセット動作
+
+| コマンド | arenas | concerts | trade_conditions | arena_filters | fetch_logs | notifications |
+|---|---|---|---|---|---|---|
+| `reset` | 保持 | 保持 | **削除** | 保持 | **削除** | **削除** |
+| `force-reset` | **削除** | **削除** | **削除** | **削除** | **削除** | **削除** |
 
 ## 状態比較の方法
 
@@ -115,6 +160,7 @@ Phase 1の調査結果に基づいて設計する。実際のデータ構造:
    - 状態変化: UPDATE + 通知
    - 状態不変: 更新しない
 4. `fetch_logs` にFetch結果を記録
+5. 通知時に `arena_filters` をチェックし、対象外の会場は通知しない
 
 ## Fetch履歴の保存方法
 
@@ -126,8 +172,10 @@ Phase 1の調査結果に基づいて設計する。実際のデータ構造:
 
 Phase 1の調査結果から:
 - tours: 1行 (tour_id=15257)
-- concerts: 32行
+- arenas: 10行 (会場名マスタ)
+- concerts: 22行
 - trade_conditions: 32行 (各公演・席種・チケット種別の組み合わせ)
+- arena_filters: 0行 (全会場通知)
 - fetch_logs: 0行 (初期状態)
 - notifications: 0行 (初期状態)
 
@@ -135,5 +183,6 @@ Phase 1の調査結果から:
 
 - 時刻はすべて Asia/Tokyo で保存
 - `has_one_ticket` の初期値は 0 (false)
-- 初回Fetch時は全条件が「新規」として通知されないよう、初回は状態保存のみ行う
+- 初回Fetch時は状態保存のみ、通知しない
 - 公演終了後の条件は削除しない (履歴管理のため)
+- `arena_filters` が空の場合、全会場を通知対象とする

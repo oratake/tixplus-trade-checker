@@ -1,4 +1,5 @@
 import { getDb } from './db.js';
+import { upsertArenas } from './arenas.js';
 import type { FetchResult, TradeCondition } from '../types/index.js';
 
 export interface SyncResult {
@@ -35,6 +36,9 @@ export function syncToDb(result: FetchResult): SyncResult {
   const transaction = db.transaction(() => {
     // toursテーブルを更新
     upsertTour(db, result.tour_info);
+
+    // arenasテーブルを更新 (会場マスタ)
+    upsertArenas(result.conditions);
 
     // concertsテーブルを更新
     const concertIdMap = upsertConcerts(db, result);
@@ -145,7 +149,7 @@ function upsertConcerts(db: ReturnType<typeof getDb>, result: FetchResult): Map<
       concertIdMap.set(key, existing.id);
     } else {
       const newConcert = db.prepare(
-        `INSERT INTO concerts (tour_id, cid, concert_date, op_time, week, place, venue_name, seat_type)
+        `INSERT INTO concerts (tour_id, cid, concert_date, op_time, week, place, arena_name, seat_type)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         15257,

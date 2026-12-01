@@ -48,8 +48,9 @@ export function closeDb(): void {
 }
 
 /**
- * DBの状態をリセットする (trade_conditions と notifications をクリア)
- * クリーンワンショット実行用
+ * DBの状態をリセットする (reset)
+ * trade_conditions / fetch_logs / notifications をクリア
+ * arenas / concerts / arena_filters は保持
  */
 export function resetDbState(): void {
   const database = getDb();
@@ -57,4 +58,20 @@ export function resetDbState(): void {
   database.exec('DELETE FROM trade_conditions');
   database.exec('DELETE FROM fetch_logs');
   console.log('[DB] State reset (trade_conditions, fetch_logs, notifications cleared)');
+}
+
+/**
+ * DBの状態を完全リセットする (force-reset)
+ * 全テーブルをクリア
+ */
+export function forceResetDbState(): void {
+  const database = getDb();
+  database.exec('DELETE FROM notifications');
+  database.exec('DELETE FROM fetch_logs');
+  database.exec('DELETE FROM arena_filters');
+  database.exec('DELETE FROM trade_conditions');
+  database.exec('DELETE FROM concerts');
+  database.exec('DELETE FROM arenas');
+  database.exec('DELETE FROM tours');
+  console.log('[DB] Force reset (all tables cleared)');
 }
