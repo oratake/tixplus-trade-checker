@@ -3,12 +3,14 @@ import {
   Client,
   GatewayIntentBits,
   MessageFlags,
+  EmbedBuilder,
   type Interaction,
+  type ChatInputCommandInteraction,
 } from 'discord.js';
 import { closeDb } from '../utils/db.js';
 import { setArenaFilters, getArenaFilters, getArenaOptions } from '../utils/arenas.js';
 import { createArenaFilterUI, decodeValue } from './ui.js';
-import { EmbedBuilder } from 'discord.js';
+import { registerCommands } from './commands.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -37,10 +39,113 @@ function loadEnv(): void {
 
 loadEnv();
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN ?? '';
-const CHANNEL_ID = process.env.DISCORD_CHANNEL_ID ?? '';
 
 // 暫定的な選択状態 (メモリ保持)
 let pendingSelection: string[] = [];
+
+/**
+ * /ticket arena show-ui の処理
+ */
+async function handleShowUi(interaction: ChatInputCommandInteraction): Promise<void> {
+  const { embed, components } = createArenaFilterUI();
+  await interaction.reply({ embeds: [embed], components });
+}
+
+/**
+ * /ticket arena list の処理
+ */
+async function handleList(interaction: ChatInputCommandInteraction): Promise<void> {
+  const filters = getArenaFilters();
+  const allArenas = getArenaOptions();
+  
+  const listMessage = filters.length === 0
+    ? '全会場通知'
+    : filters.map(f => `✅ ${f}`).join('\n');
+  
+  const embed = new EmbedBuilder()
+    .setColor(0x57f287)
+    .setTitle('📋 通知対象会場の一覧')
+    .setDescription(
+      `**現在の設定:** ${filters.length === 0 ? '全会場' : `${filters.length}会場`}\n\n${listMessage}\n\n**全会場 (${allArenas.length}件):**\n${allArenas.map(a => a.enabled ? `✅ ${a.name}` : `   ${a.name}`).join('\n')}`
+    );
+  
+  await interaction.reply({ embeds: [embed] });
+}
+
+/**
+ * /ticket arena reset の処理
+ */
+async function handleReset(interaction: ChatInputCommandInteraction): Promise<void> {
+  setArenaFilters([]);
+  
+  const { embed, components } = createArenaFilterUI();
+  await interaction.reply({
+    embeds: [embed],
+    components,
+    content: '✅ 全会場通知にリセットしました',
+  });
+}
+
+/**
+ * /ticket arena help の処理
+ */
+async function handleHelp(interaction: ChatInputCommandInteraction): Promise<void> {
+  const embed = new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle('📖 /ticket arena ヘルプ')
+    .setDescription('通知対象会場の管理コマンド')
+    .addFields(
+      {
+        name: '/ticket arena show-ui',
+        value: '会場フィルタUI (Select Menu + Buttons) を表示',
+        inline: false,
+      },
+      {
+        name: '/ticket arena list',
+        value: '現在の通知対象会場の一覧を表示',
+        inline: false,
+      },
+      {
+        name: '/ticket arena reset',
+        value: '全会場通知にリセット',
+        inline: false,
+      },
+      {
+        name: 'UIの操作',
+        value: 'Select Menuで会場を選択 → 「適用」ボタンで確定\n「リセット」で全会場\n「一覧表示」で現在の設定',
+        inline: false,
+      }
+    );
+  
+  await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+}
+
+/**
+ * Slash Command の処理
+ */
+async function handleSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+  if (interaction.commandName !== 'ticket') return;
+  
+  const group = interaction.options.getSubcommandGroup(true);
+  const subcommand = interaction.options.getSubcommand(true);
+  
+  if (group !== 'arena') return;
+  
+  switch (subcommand) {
+    case 'show-ui':
+      await handleShowUi(interaction);
+      break;
+    case 'list':
+      await handleList(interaction);
+      break;
+    case 'reset':
+      await handleReset(interaction);
+      break;
+    case 'help':
+      await handleHelp(interaction);
+      break;
+  }
+}
 
 /**
  * Botクライアントを初期化して起動する
@@ -60,35 +165,35 @@ export async function startBot(): Promise<Client> {
     ],
   });
 
-  client.once('clientReady', () => {
+  client.once('clientReady', async () => {
     console.log(`[Bot] Logged in as ${client.user?.tag}`);
-    console.log(`[Bot] CHANNEL_ID: ${CHANNEL_ID || '(not set)'}`);
     
-    // 起動時にチャンネルへUIを送信
-    if (CHANNEL_ID) {
-      console.log('[Bot] Fetching channel...');
-      client.channels.fetch(CHANNEL_ID).then(channel => {
-        if (channel && 'send' in channel) {
-          const { embed, components } = createArenaFilterUI();
-          channel.send({ embeds: [embed], components }).then(() => {
-            console.log(`[Bot] UI sent to channel ${CHANNEL_ID}`);
-          }).catch(err => {
-            console.error('[Bot] Failed to send UI:', err);
-          });
-        } else {
-          console.error('[Bot] Channel not found or cannot send');
-        }
-      }).catch(err => {
-        console.error('[Bot] Failed to fetch channel:', err);
-      });
-    } else {
-      console.warn('[Bot] CHANNEL_ID not set, skipping UI send');
+    // Slash Command を登録
+    if (client.application?.id) {
+      // ギルド固有で登録 (即時反映)
+      const guilds = await client.guilds.fetch();
+      for (const [guildId] of guilds) {
+        await registerCommands(
+          { applicationId: client.application.id },
+          BOT_TOKEN,
+          guildId
+        );
+      }
     }
+    
+    console.log('[Bot] Bot started');
+    console.log('[Bot] Commands: /ticket arena show-ui | list | reset | help');
   });
 
-  // Interaction (Select Menu / Button) の処理
+  // Interaction の処理
   client.on('interactionCreate', async (interaction: Interaction) => {
     try {
+      // Slash Command
+      if (interaction.isChatInputCommand()) {
+        await handleSlashCommand(interaction);
+        return;
+      }
+
       // Select Menu: 会場選択
       if (interaction.isStringSelectMenu() && interaction.customId === 'arena_select') {
         const selected = interaction.values.map(v => decodeValue(v));
@@ -151,7 +256,7 @@ export async function startBot(): Promise<Client> {
       }
     } catch (error) {
       console.error('[Bot] Interaction error:', error);
-      if (interaction.isButton() || interaction.isStringSelectMenu()) {
+      if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isChatInputCommand()) {
         if (interaction.replied || interaction.deferred) {
           await interaction.followUp({ content: '⚠️ エラーが発生しました', flags: MessageFlags.Ephemeral }).catch(() => {});
         } else {
