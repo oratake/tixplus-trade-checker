@@ -9,7 +9,7 @@ async function main() {
   
   if (!webhookUrl) {
     console.error('DISCORD_WEBHOOK_URL environment variable is not set');
-    console.error('Please set it before running this command');
+    console.error('Please set it in .env file or as environment variable');
     process.exit(1);
   }
 

@@ -1,6 +1,33 @@
 import type { TradeCondition } from '../types/index.js';
 import { getDb } from './db.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+/**
+ * .envファイルを読み込む
+ */
+function loadEnv(): void {
+  // プロジェクトルートを特定 (src/utils/ から 2階層上)
+  const envPath = path.resolve(__dirname, '../../.env');
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf-8');
+    for (const line of content.split('\n')) {
+      if (line.startsWith('#') || !line.includes('=')) continue;
+      const [key, ...valueParts] = line.split('=');
+      const value = valueParts.join('=').trim();
+      if (!process.env[key.trim()]) {
+        process.env[key.trim()] = value;
+      }
+    }
+    console.log('[Discord] Loaded .env file');
+  }
+}
+
+loadEnv();
 const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL ?? '';
 
 /**
