@@ -2,7 +2,29 @@
 import { fetchWithResult } from './utils/fetch.js';
 import { syncToDb } from './utils/sync.js';
 import { closeDb } from './utils/db.js';
-import { sendNewListingNotification, sendDailyReport, sendSummaryReport } from './utils/discord.js';
+import { sendNewListingNotification, sendDailyReport, sendSummaryReport, setBotClient } from './utils/discord.js';
+import { startBot } from './bot/index.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+function loadEnv(): void {
+  const envPath = path.resolve(__dirname, '../.env');
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf-8');
+    for (const line of content.split('\n')) {
+      if (line.startsWith('#') || !line.includes('=')) continue;
+      const [key, ...valueParts] = line.split('=');
+      const value = valueParts.join('=').trim();
+      if (!process.env[key.trim()]) {
+        process.env[key.trim()] = value;
+      }
+    }
+  }
+}
 
 /**
  * 現在の時刻が11:30かどうかを確認する (Asia/Tokyo)
@@ -74,9 +96,22 @@ async function runOnce(): Promise<void> {
 async function main() {
   console.log('TixPlus Trade Checker');
   console.log('======================');
-  
+
+  loadEnv();
+
+  // Bot を起動して通知用クライアントを登録
+  if (process.env.DISCORD_BOT_TOKEN) {
+    try {
+      const client = await startBot();
+      setBotClient(client);
+      console.log('[Once] Bot started for notifications');
+    } catch (err) {
+      console.error('[Once] Failed to start bot:', err);
+    }
+  }
+
   await runOnce();
-  
+
   closeDb();
   console.log('\nDone.');
 }

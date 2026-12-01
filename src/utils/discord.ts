@@ -1,61 +1,66 @@
 import type { TradeCondition } from '../types/index.js';
 import { getDb } from './db.js';
 import { isArenaEnabled } from './arenas.js';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import type { Client, Channel } from 'discord.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-/**
- * .envファイルを読み込む
- */
-function loadEnv(): void {
-  // プロジェクトルートを特定 (src/utils/ から 2階層上)
-  const envPath = path.resolve(__dirname, '../../.env');
-  if (fs.existsSync(envPath)) {
-    const content = fs.readFileSync(envPath, 'utf-8');
-    for (const line of content.split('\n')) {
-      if (line.startsWith('#') || !line.includes('=')) continue;
-      const [key, ...valueParts] = line.split('=');
-      const value = valueParts.join('=').trim();
-      if (!process.env[key.trim()]) {
-        process.env[key.trim()] = value;
-      }
-    }
-    console.log('[Discord] Loaded .env file');
-  }
+interface SendableChannel {
+  send(content: string): Promise<unknown>;
 }
 
-loadEnv();
-const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL ?? '';
+let botClient: Client | null = null;
+let cachedChannel: (Channel & SendableChannel) | null = null;
+let channelFetchAttempted = false;
 
 /**
- * Discord Webhookにメッセージを送信する
+ * Botクライアントを登録する (scheduler.ts が Bot 起動後に呼ぶ)
+ */
+export function setBotClient(client: Client): void {
+  botClient = client;
+  cachedChannel = null;
+  channelFetchAttempted = false;
+}
+
+/**
+ * 通知用チャンネルを取得する
+ */
+async function getChannel(): Promise<(Channel & SendableChannel) | null> {
+  if (cachedChannel) return cachedChannel;
+  if (!botClient) return null;
+
+  const channelId = process.env.DISCORD_CHANNEL_ID;
+  if (!channelId) {
+    console.warn('[Discord] DISCORD_CHANNEL_ID not set, skipping notification');
+    return null;
+  }
+
+  if (!channelFetchAttempted) {
+    channelFetchAttempted = true;
+    try {
+      const channel = await botClient.channels.fetch(channelId);
+      if (channel && 'send' in channel) {
+        cachedChannel = channel as Channel & SendableChannel;
+        return cachedChannel;
+      }
+      console.error(`[Discord] Channel ${channelId} not found or not text-based`);
+    } catch (error) {
+      console.error('[Discord] Failed to fetch channel:', error);
+    }
+  }
+  return null;
+}
+
+/**
+ * Bot経由でメッセージを送信する
  */
 export async function sendDiscordMessage(content: string): Promise<boolean> {
-  if (!WEBHOOK_URL) {
-    console.warn('[Discord] WEBHOOK_URL not set, skipping notification');
+  const channel = await getChannel();
+  if (!channel) {
+    console.warn('[Discord] No channel available, skipping notification');
     return false;
   }
 
   try {
-    const response = await fetch(WEBHOOK_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        content,
-      }),
-    });
-
-    if (!response.ok) {
-      console.error(`[Discord] Send failed: HTTP ${response.status}`);
-      return false;
-    }
-
+    await channel.send(content);
     console.log('[Discord] Message sent successfully');
     return true;
   } catch (error) {
@@ -98,7 +103,7 @@ export async function sendNewListingNotification(condition: TradeCondition): Pro
  */
 export async function sendWithdrawalNotification(condition: TradeCondition): Promise<boolean> {
   const now = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
-  
+
   const message = [
     '⚠️ **出品が確認できなくなりました**',
     '',
@@ -130,9 +135,9 @@ export async function sendDailyReport(conditions: TradeCondition[]): Promise<boo
 export async function sendSummaryReport(conditions: TradeCondition[], title: string): Promise<boolean> {
   const now = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
   const oneTicketConditions = conditions.filter(c => c.has_one_ticket && isArenaEnabled(c.venue_name));
-  
+
   let message: string;
-  
+
   if (oneTicketConditions.length === 0) {
     message = [
       `**${title}**`,
@@ -144,10 +149,10 @@ export async function sendSummaryReport(conditions: TradeCondition[], title: str
       '🔗 https://trade.tixplus.jp/artists/tour/15257',
     ].join('\n');
   } else {
-    const lines = oneTicketConditions.map(c => 
+    const lines = oneTicketConditions.map(c =>
       `- ${c.concert_date.slice(5).replace('-', '/')} ${c.venue_name} ${c.seat_type} / ${c.ticket_type_label === '電子チケット出品' ? '電子' : '紙'}`
     );
-    
+
     message = [
       `**${title}**`,
       '',
@@ -172,21 +177,19 @@ function logNotification(condition: TradeCondition, type: string, success: boole
   try {
     const db = getDb();
     const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    
-    // concert_idを取得
+
     const concert = db.prepare(
       `SELECT id FROM concerts WHERE concert_date = ? AND op_time = ? AND place = ? AND seat_type = ?`
     ).get(condition.concert_date, condition.op_time, condition.place, condition.seat_type) as { id: number } | undefined;
-    
+
     if (!concert) return;
-    
-    // condition_idを取得
+
     const tradeCondition = db.prepare(
       'SELECT id FROM trade_conditions WHERE concert_id = ? AND ticket_type = ?'
     ).get(concert.id, condition.ticket_type) as { id: number } | undefined;
-    
+
     if (!tradeCondition) return;
-    
+
     db.prepare(
       'INSERT INTO notifications (condition_id, notification_type, notified_at, success) VALUES (?, ?, ?, ?)'
     ).run(tradeCondition.id, type, now, success ? 1 : 0);
@@ -202,11 +205,10 @@ function logDailyReport(success: boolean): void {
   try {
     const db = getDb();
     const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    
-    // 最初のcondition_idを使用 (daily_reportは特定の条件に紐付かない)
+
     const firstCondition = db.prepare('SELECT id FROM trade_conditions LIMIT 1').get() as { id: number } | undefined;
     if (!firstCondition) return;
-    
+
     db.prepare(
       'INSERT INTO notifications (condition_id, notification_type, notified_at, success) VALUES (?, ?, ?, ?)'
     ).run(firstCondition.id, 'daily_report', now, success ? 1 : 0);

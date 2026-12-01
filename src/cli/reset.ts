@@ -2,7 +2,29 @@
 import { fetchWithResult } from '../utils/fetch.js';
 import { syncToDb } from '../utils/sync.js';
 import { closeDb, resetDbState } from '../utils/db.js';
-import { sendSummaryReport } from '../utils/discord.js';
+import { sendSummaryReport, setBotClient } from '../utils/discord.js';
+import { startBot } from '../bot/index.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+function loadEnv(): void {
+  const envPath = path.resolve(__dirname, '../../.env');
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf-8');
+    for (const line of content.split('\n')) {
+      if (line.startsWith('#') || !line.includes('=')) continue;
+      const [key, ...valueParts] = line.split('=');
+      const value = valueParts.join('=').trim();
+      if (!process.env[key.trim()]) {
+        process.env[key.trim()] = value;
+      }
+    }
+  }
+}
 
 /**
  * CLI: クリーンワンショット実行 (reset)
@@ -11,6 +33,17 @@ import { sendSummaryReport } from '../utils/discord.js';
  * 3. 現在の出品を全てサマリ通知
  */
 async function main() {
+  loadEnv();
+
+  if (process.env.DISCORD_BOT_TOKEN) {
+    try {
+      const client = await startBot();
+      setBotClient(client);
+    } catch (err) {
+      console.error('Failed to start bot:', err);
+    }
+  }
+
   console.log('Resetting state (trade_conditions, fetch_logs, notifications)...');
   resetDbState();
 

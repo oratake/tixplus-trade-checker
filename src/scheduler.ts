@@ -5,6 +5,7 @@ import { syncToDb } from './utils/sync.js';
 import { closeDb } from './utils/db.js';
 import { sendNewListingNotification, sendDailyReport, sendSummaryReport } from './utils/discord.js';
 import { startBot } from './bot/index.js';
+import { setBotClient } from './utils/discord.js';
 
 /**
  * 現在の時刻が11:30かどうかを確認する (Asia/Tokyo)
@@ -134,7 +135,8 @@ async function main() {
   // Bot を起動 (DISCORD_BOT_TOKEN が設定されている場合)
   if (process.env.DISCORD_BOT_TOKEN) {
     try {
-      await startBot();
+      const client = await startBot();
+      setBotClient(client);
       console.log('[Scheduler] Bot started');
     } catch (err) {
       console.error('[Scheduler] Failed to start bot:', err);

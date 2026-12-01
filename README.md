@@ -29,9 +29,8 @@ cp .env.example .env
 
 | 変数 | 用途 |
 |---|---|
-| `DISCORD_WEBHOOK_URL` | Webhook通知用 |
-| `DISCORD_BOT_TOKEN` | Bot起動用（Slash Command・UI） |
-| `DISCORD_CHANNEL_ID` | UI送信チャンネル（`npm run show-ui`用） |
+| `DISCORD_BOT_TOKEN` | Bot起動用（通知・Slash Command・UI共通） |
+| `DISCORD_CHANNEL_ID` | 通知・UIを送信するチャンネルID |
 
 ### 依存関係
 
@@ -166,7 +165,7 @@ data/
 | HTTP取得 | 標準fetch |
 | DB | SQLite (better-sqlite3) |
 | スケジューラ | node-cron |
-| Discord通知 | Discord Webhook + Bot (discord.js v14) |
+| Discord通知 | Discord Bot (discord.js v14) |
 | 実行環境 | Docker Compose / 直接実行 |
 
 ## 詳細
