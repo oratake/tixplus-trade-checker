@@ -46,6 +46,11 @@ export const ticketCommand: ApplicationCommandData = {
         },
       ],
     },
+    {
+      type: ApplicationCommandOptionType.Subcommand,
+      name: 'help',
+      description: 'チケット監視アプリの全コマンドヘルプを表示する',
+    },
   ],
 };
 

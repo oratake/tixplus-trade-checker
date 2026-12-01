@@ -118,29 +118,74 @@ async function handleHelp(interaction: ChatInputCommandInteraction): Promise<voi
 }
 
 /**
+ * /ticket help の処理
+ */
+async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promise<void> {
+  const embed = new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle('📖 /ticket コマンドヘルプ')
+    .setDescription('チケット監視アプリのコマンド一覧')
+    .addFields(
+      {
+        name: '/ticket arena show-ui',
+        value: '会場フィルタUI (Select Menu) を表示。Select Menuで会場を選択すると即座に適用されます。',
+        inline: false,
+      },
+      {
+        name: '/ticket arena list',
+        value: '現在の通知対象会場の一覧を表示。',
+        inline: false,
+      },
+      {
+        name: '/ticket arena reset',
+        value: '全会場通知にリセット。',
+        inline: false,
+      },
+      {
+        name: '/ticket arena help',
+        value: 'arenaコマンドのヘルプを表示。',
+        inline: false,
+      },
+      {
+        name: '会場フィルタの仕組み',
+        value: 'Select Menuで会場を選択 → 即座にDBへ保存 → UIが閉じる。\n空選択 = 全会場通知。\n通知は選択された会場のみ対象になります。',
+        inline: false,
+      }
+    );
+
+  await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+}
+
+/**
  * Slash Command の処理
  */
 async function handleSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
   if (interaction.commandName !== 'ticket') return;
-  
+
   const group = interaction.options.getSubcommandGroup(true);
   const subcommand = interaction.options.getSubcommand(true);
-  
-  if (group !== 'arena') return;
-  
-  switch (subcommand) {
-    case 'show-ui':
-      await handleShowUi(interaction);
-      break;
-    case 'list':
-      await handleList(interaction);
-      break;
-    case 'reset':
-      await handleReset(interaction);
-      break;
-    case 'help':
-      await handleHelp(interaction);
-      break;
+
+  if (group === 'arena') {
+    switch (subcommand) {
+      case 'show-ui':
+        await handleShowUi(interaction);
+        break;
+      case 'list':
+        await handleList(interaction);
+        break;
+      case 'reset':
+        await handleReset(interaction);
+        break;
+      case 'help':
+        await handleHelp(interaction);
+        break;
+    }
+    return;
+  }
+
+  if (subcommand === 'help') {
+    await handleTicketHelp(interaction);
+    return;
   }
 }
 
