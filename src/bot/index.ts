@@ -162,7 +162,7 @@ async function handleTicketHelp(interaction: ChatInputCommandInteraction): Promi
 async function handleSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
   if (interaction.commandName !== 'ticket') return;
 
-  const group = interaction.options.getSubcommandGroup(true);
+  const group = interaction.options.getSubcommandGroup(false);
   const subcommand = interaction.options.getSubcommand(true);
 
   if (group === 'arena') {
